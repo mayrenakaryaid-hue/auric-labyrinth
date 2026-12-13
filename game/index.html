@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auric Labyrinth — a maze of gold &amp; shadow</title>
+<style>
+  :root{
+    --navy:#050b1d; --navy2:#0a1430; --panel:#0b1738; --gold:#e8b64c; --gold2:#ffd97a;
+    --ink:#e9e2cf; --muted:#9aa7c7; --line:rgba(232,182,76,.35);
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    background:
+      radial-gradient(1100px 600px at 80% -10%, #16265c 0%, transparent 60%),
+      radial-gradient(900px 700px at -10% 110%, #101f4d 0%, transparent 55%),
+      linear-gradient(160deg,#04081a, var(--navy) 45%, #071026);
+    color:var(--ink); overflow:hidden;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  header{
+    width:min(1180px,96vw); display:flex; align-items:center; gap:18px;
+    padding:14px 6px 10px;
+  }
+  .crest{
+    width:52px;height:52px;flex:0 0 auto;border-radius:14px;
+    background:linear-gradient(145deg,#0d1c46,#060e26);
+    border:1px solid var(--line);
+    box-shadow:0 0 0 3px rgba(232,182,76,.08), 0 10px 24px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,217,122,.35);
+    display:grid;place-items:center;
+  }
+  h1{
+    font-family:Georgia,"Times New Roman",serif; font-weight:700; letter-spacing:.14em;
+    font-size:clamp(22px,3.4vw,34px); line-height:1;
+    background:linear-gradient(180deg,#fff3cf, var(--gold2) 45%, #b9822e 90%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 2px 18px rgba(232,182,76,.15);
+  }
+  .tag{color:var(--muted); font-size:13px; letter-spacing:.06em; margin-top:4px}
+  .spacer{flex:1}
+  .hud{display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end}
+  .stat{
+    min-width:104px; padding:8px 14px 7px; border-radius:12px; text-align:center;
+    background:linear-gradient(180deg,rgba(20,34,78,.85),rgba(9,18,44,.9));
+    border:1px solid var(--line); box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 8px 18px rgba(0,0,0,.35);
+  }
+  .stat b{display:block; font-size:20px; color:var(--gold2); font-variant-numeric:tabular-nums; letter-spacing:.04em}
+  .stat span{font-size:10px; letter-spacing:.22em; color:var(--muted); text-transform:uppercase}
+  main{
+    width:min(1180px,96vw); flex:1; min-height:0;
+    display:grid; grid-template-columns:1fr 264px; gap:16px; padding:4px 6px 14px;
+  }
+  .stage{
+    position:relative; border-radius:18px; overflow:hidden;
+    border:1px solid var(--line);
+    box-shadow:0 0 0 4px rgba(232,182,76,.06), 0 24px 60px rgba(0,0,0,.55), inset 0 0 80px rgba(0,0,0,.35);
+    background:#060d24;
+  }
+  canvas#game{display:block; width:100%; height:100%}
+  aside{display:flex; flex-direction:column; gap:14px; min-height:0}
+  .card{
+    border-radius:16px; padding:14px 16px;
+    background:linear-gradient(180deg,rgba(17,29,68,.88),rgba(8,16,40,.94));
+    border:1px solid var(--line);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 14px 30px rgba(0,0,0,.4);
+  }
+  .card h2{font-size:11px; letter-spacing:.26em; color:var(--gold); text-transform:uppercase; margin-bottom:10px}
+  canvas#minimap{display:block; width:100%; border-radius:10px; background:#050b1e; border:1px solid rgba(232,182,76,.22)}
+  .legend{display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; font-size:12.5px; color:var(--muted); margin-top:10px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:-1px}
+  .btns{display:grid; grid-template-columns:1fr 1fr; gap:9px}
+  button{
+    font:inherit; cursor:pointer; border-radius:11px; padding:10px 8px; font-size:13.5px; font-weight:600;
+    color:var(--ink); background:linear-gradient(180deg,#16265c,#0c183f);
+    border:1px solid rgba(154,167,199,.35); transition:.15s;
+  }
+  button:hover{border-color:var(--gold); color:#fff; transform:translateY(-1px)}
+  button.primary{
+    background:linear-gradient(180deg,var(--gold2),var(--gold) 55%,#c08a2d);
+    color:#2a1c05; border-color:#ffe9ad; box-shadow:0 8px 20px rgba(232,182,76,.28);
+  }
+  button.active{border-color:var(--gold); color:var(--gold2); box-shadow:inset 0 0 0 1px var(--gold)}
+  .keys{font-size:12.5px; color:var(--muted); line-height:1.9}
+  kbd{
+    background:#101f4d; border:1px solid rgba(154,167,199,.4); border-bottom-width:2px;
+    border-radius:5px; padding:1px 6px; font-size:11px; color:var(--ink); font-family:inherit;
+  }
+  .overlay{
+    position:absolute; inset:0; display:grid; place-items:center; text-align:center;
+    background:radial-gradient(600px 400px at 50% 42%, rgba(10,20,48,.55), rgba(3,6,18,.88));
+    backdrop-filter:blur(2px); opacity:0; pointer-events:none; transition:opacity .35s; z-index:5;
+  }
+  .overlay.show{opacity:1; pointer-events:auto}
+  .overlay .box{max-width:520px; padding:28px 34px}
+  .overlay h2{
+    font-family:Georgia,serif; font-size:clamp(30px,4.6vw,46px); letter-spacing:.1em;
+    background:linear-gradient(180deg,#fff3cf,var(--gold2) 50%,#b9822e);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .overlay p{color:var(--muted); margin:12px 0 4px; line-height:1.6; font-size:15px}
+  .stars{font-size:34px; letter-spacing:.3em; color:var(--gold); text-shadow:0 0 18px rgba(232,182,76,.6); margin:8px 0}
+  .winstats{display:flex; gap:12px; justify-content:center; margin:16px 0 20px}
+  .toast{
+    position:absolute; left:50%; bottom:18px; transform:translate(-50%,16px); z-index:4;
+    background:rgba(8,16,40,.92); border:1px solid var(--line); color:var(--gold2);
+    padding:9px 18px; border-radius:999px; font-size:13.5px; letter-spacing:.04em;
+    opacity:0; transition:.3s; pointer-events:none; white-space:nowrap;
+  }
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+  footer{width:min(1180px,96vw); padding:0 6px 12px; color:#5f6d94; font-size:12px; display:flex; justify-content:space-between; gap:12px}
+  @media (max-width:900px){
+    body{overflow:auto}
+    main{grid-template-columns:1fr}
+    .stage{min-height:62vh}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="crest" aria-hidden="true">
+    <svg width="34" height="34" viewBox="0 0 48 48" fill="none">
+      <path d="M6 42V6h30v24H18V18h12" stroke="#e8b64c" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="38" cy="38" r="4" fill="#ffd97a"/>
+      <circle cx="12" cy="36" r="3" fill="#7fb2ff"/>
+    </svg>
+  </div>
+  <div>
+    <h1>AURIC LABYRINTH</h1>
+    <div class="tag">Find the golden gate. Gather the shards. Beat the clock.</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="hud">
+    <div class="stat"><b id="hudTime">0:00.0</b><span>Time</span></div>
+    <div class="stat"><b id="hudSteps">0</b><span>Steps</span></div>
+    <div class="stat"><b id="hudShards">0 / 5</b><span>Shards</span></div>
+    <div class="stat"><b id="hudMap">0%</b><span>Mapped</span></div>
+  </div>
+</header>
+
+<main>
+  <section class="stage" id="stage">
+    <canvas id="game"></canvas>
+    <div class="toast" id="toast"></div>
+    <div class="overlay" id="overlay">
+      <div class="box">
+        <h2 id="ovTitle">THE GATE IS YOURS</h2>
+        <div class="stars" id="ovStars">★★★</div>
+        <p id="ovText">You escaped the labyrinth.</p>
+        <div class="winstats">
+          <div class="stat"><b id="ovTime">0:00</b><span>Time</span></div>
+          <div class="stat"><b id="ovSteps">0</b><span>Steps</span></div>
+          <div class="stat"><b id="ovShards">0</b><span>Shards</span></div>
+          <div class="stat"><b id="ovBest">—</b><span>Best</span></div>
+        </div>
+        <button class="primary" id="ovAgain" style="padding:12px 30px;font-size:15px">Enter a new labyrinth</button>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Chart of the Deep</h2>
+      <canvas id="minimap" width="464" height="320"></canvas>
+      <div class="legend">
+        <div><span class="dot" style="background:#7fb2ff"></span>You</div>
+        <div><span class="dot" style="background:#ffd97a"></span>Golden gate</div>
+        <div><span class="dot" style="background:#e8b64c"></span>Shard</div>
+        <div><span class="dot" style="background:#2a3d78"></span>Charted</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Depth</h2>
+      <div class="btns" id="diffBtns">
+        <button data-diff="0">Apprentice<br><small>15 × 11</small></button>
+        <button data-diff="1" class="active">Adept<br><small>23 × 15</small></button>
+        <button data-diff="2">Master<br><small>33 × 21</small></button>
+        <button id="btnSound">Sound: On</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Expedition</h2>
+      <div class="btns">
+        <button class="primary" id="btnNew">New maze</button>
+        <button id="btnRestart">Restart run</button>
+        <button id="btnHint">Reveal gate</button>
+        <button id="btnPause">Pause</button>
+      </div>
+    </div>
+
+    <div class="card keys">
+      <h2>How to wander</h2>
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move<br>
+      <b style="color:var(--ink)">Click</b> a corridor to walk there<br>
+      <kbd>Shift</kbd> sprint · <kbd>R</kbd> restart · <kbd>P</kbd> pause<br>
+      The chart fills in as you explore. Shards are optional — glory is not.
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <span id="seedLine">Seed —</span>
+  <span>Every labyrinth is generated fresh. No two escapes alike.</span>
+</footer>
+
+<script>
+"use strict";
+/* ============ Auric Labyrinth ============
+   Procedural maze, fog-of-war chart, smooth movement,
+   click-to-walk pathfinding, shards, timed & counted runs. */
+
+const DIFFS = [
+  { name:"Apprentice", cols:15, rows:11, shards:4 },
+  { name:"Adept",      cols:23, rows:15, shards:6 },
+  { name:"Master",     cols:33, rows:21, shards:9 },
+];
+const $ = id => document.getElementById(id);
+const canvas = $("game"), ctx = canvas.getContext("2d");
+const mini = $("minimap"), mctx = mini.getContext("2d");
+const params = new URLSearchParams(location.search);
+
+/* ---------- seeded RNG ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ---------- state ---------- */
+let diffIdx = 1, seed = (Math.random()*1e9)|0;
+let cols, rows, walls, explored, shards, startCell, exitCell;
+let player, trail = [], particles = [], path = [];
+let keys = {}, running = false, paused = false, won = false;
+let startAt = 0, elapsedBefore = 0, steps = 0, lastCellKey = "", hintUntil = 0;
+let view = { cell: 32, ox: 0, oy: 0, w: 0, h: 0 };
+let soundOn = true, audio = null;
+
+/* ---------- maze generation (recursive backtracker + braid) ---------- */
+function generate(){
+  const d = DIFFS[diffIdx]; cols = d.cols; rows = d.rows;
+  const rnd = mulberry32(seed);
+  // walls[y][x] = {n,e,s,w}
+  walls = Array.from({length:rows},()=>Array.from({length:cols},()=>({n:1,e:1,s:1,w:1})));
+  const seen = Array.from({length:rows},()=>Array(cols).fill(false));
+  const stack = [[0,0]]; seen[0][0] = true;
+  const DIRS = [[0,-1,"n","s"],[1,0,"e","w"],[0,1,"s","n"],[-1,0,"w","e"]];
+  while(stack.length){
+    const [x,y] = stack[stack.length-1];
+    const opts = DIRS.filter(([dx,dy])=>{
+      const nx=x+dx, ny=y+dy;
+      return nx>=0&&ny>=0&&nx<cols&&ny<rows&&!seen[ny][nx];
+    });
+    if(!opts.length){ stack.pop(); continue; }
+    const [dx,dy,a,b] = opts[(rnd()*opts.length)|0];
+    walls[y][x][a]=0; walls[y+dy][x+dx][b]=0;
+    seen[y+dy][x+dx]=true; stack.push([x+dx,y+dy]);
+  }
+  // braid: knock out ~7% of remaining walls to create loops & choices
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    if(x<cols-1 && walls[y][x].e && rnd()<0.07){ walls[y][x].e=0; walls[y][x+1].w=0; }
+    if(y<rows-1 && walls[y][x].s && rnd()<0.07){ walls[y][x].s=0; walls[y+1][x].n=0; }
+  }
+  startCell = {x:0,y:0}; exitCell = {x:cols-1,y:rows-1};
+  // shards on dead-ends / far cells
+  const dist = bfsDist(startCell.x,startCell.y);
+  const cand = [];
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    if((x===0&&y===0)||(x===exitCell.x&&y===exitCell.y)) continue;
+    const deg = 4-(walls[y][x].n+walls[y][x].e+walls[y][x].s+walls[y][x].w);
+    cand.push({x,y,score:dist[y][x]+(deg===1?14:0)+rnd()*10});
+  }
+  cand.sort((a,b)=>b.score-a.score);
+  shards = [];
+  for(const c of cand){
+    if(shards.length>=d.shards) break;
+    if(shards.some(s=>Math.abs(s.x-c.x)+Math.abs(s.y-c.y)<4)) continue;
+    shards.push({x:c.x,y:c.y,taken:false,phase:rnd()*6.28});
+  }
+  explored = Array.from({length:rows},()=>Array(cols).fill(false));
+}
+
+function neighbors(x,y){
+  const w=walls[y][x], out=[];
+  if(!w.n)out.push([x,y-1]); if(!w.s)out.push([x,y+1]);
+  if(!w.w)out.push([x-1,y]); if(!w.e)out.push([x+1,y]);
+  return out;
+}
+function bfsDist(sx,sy){
+  const dist=Array.from({length:rows},()=>Array(cols).fill(-1));
+  const q=[[sx,sy]]; dist[sy][sx]=0;
+  while(q.length){ const [x,y]=q.shift();
+    for(const [nx,ny] of neighbors(x,y)) if(dist[ny][nx]<0){dist[ny][nx]=dist[y][x]+1;q.push([nx,ny]);} }
+  return dist;
+}
+function bfsPath(sx,sy,tx,ty){
+  const prev=new Map(), q=[[sx,sy]]; prev.set(sx+","+sy,null);
+  while(q.length){ const [x,y]=q.shift();
+    if(x===tx&&y===ty) break;
+    for(const [nx,ny] of neighbors(x,y)){
+      const k=nx+","+ny;
+      if(!prev.has(k)){prev.set(k,[x,y]);q.push([nx,ny]);}
+    } }
+  if(!prev.has(tx+","+ty)) return [];
+  const out=[]; let cur=[tx,ty];
+  while(cur){ out.unshift(cur); cur=prev.get(cur[0]+","+cur[1]); }
+  return out.slice(1);
+}
+
+/* ---------- run control ---------- */
+function resetRun(newSeed){
+  if(newSeed) seed=(Math.random()*1e9)|0;
+  generate();
+  player={x:startCell.x+0.5,y:startCell.y+0.5,vx:0,vy:0,face:1};
+  trail=[];particles=[];path=[];
+  steps=0;lastCellKey=startCell.x+","+startCell.y;
+  won=false;paused=false;running=true;elapsedBefore=0;startAt=performance.now();
+  $("overlay").classList.remove("show");
+  $("btnPause").textContent="Pause";
+  $("seedLine").textContent="Seed "+seed+" · "+DIFFS[diffIdx].name+" depth";
+  reveal(); updateHud(true);
+  toast("Find the golden gate →");
+}
+function elapsed(){ return elapsedBefore + (running&&!paused&&!won ? performance.now()-startAt : 0); }
+function fmt(ms){ const s=ms/1000,m=(s/60)|0; return m+":"+String((s%60).toFixed(1)).padStart(4,"0"); }
+
+function reveal(){
+  const px=Math.floor(player.x), py=Math.floor(player.y), R=2;
+  for(let y=Math.max(0,py-R);y<=Math.min(rows-1,py+R);y++)
+    for(let x=Math.max(0,px-R);x<=Math.min(cols-1,px+R);x++)
+      if(Math.hypot(x-px,y-py)<=R+0.4) explored[y][x]=true;
+}
+function mappedPct(){
+  let n=0; for(const r of explored) for(const c of r) if(c)n++;
+  return Math.round(100*n/(cols*rows));
+}
+function updateHud(force){
+  $("hudTime").textContent=fmt(elapsed());
+  $("hudSteps").textContent=steps;
+  $("hudShards").textContent=shards.filter(s=>s.taken).length+" / "+shards.length;
+  $("hudMap").textContent=mappedPct()+"%";
+}
+let toastTimer=null;
+function toast(msg){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),2600);
+}
+
+/* ---------- audio (WebAudio, no assets) ---------- */
+function beep(freq,dur,type="sine",gain=0.06,when=0){
+  if(!soundOn) return;
+  try{
+    audio = audio || new (window.AudioContext||window.webkitAudioContext)();
+    const t=audio.currentTime+when, o=audio.createOscillator(), g=audio.createGain();
+    o.type=type; o.frequency.value=freq;
+    g.gain.setValueAtTime(gain,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t+dur+0.02);
+  }catch(e){}
+}
+const sfx={
+  shard(){beep(880,.18,"sine",.07);beep(1318,.3,"sine",.06,.07);},
+  step(){beep(180+Math.random()*60,.05,"triangle",.012);},
+  win(){[523,659,784,1046,1318].forEach((f,i)=>beep(f,.5,"sine",.07,i*.11));},
+  click(){beep(660,.07,"triangle",.04);}
+};
+
+/* ---------- movement & collision ---------- */
+function collides(x,y){
+  const r=0.30;
+  const cx=Math.floor(x), cy=Math.floor(y);
+  for(let yy=cy-1;yy<=cy+1;yy++)for(let xx=cx-1;xx<=cx+1;xx++){
+    if(xx<0||yy<0||xx>=cols||yy>=rows) continue;
+    const w=walls[yy][xx];
+    // wall segments as thin boxes
+    const segs=[];
+    if(w.n)segs.push([xx,yy-0.06,xx+1,yy+0.06]);
+    if(w.s)segs.push([xx,yy+0.94,xx+1,yy+1.06]);
+    if(w.w)segs.push([xx-0.06,yy,xx+0.06,yy+1]);
+    if(w.e)segs.push([xx+0.94,yy,xx+1.06,yy+1]);
+    for(const [x1,y1,x2,y2] of segs){
+      const nx=Math.max(x1,Math.min(x,x2)), ny=Math.max(y1,Math.min(y,y2));
+      if(Math.hypot(x-nx,y-ny)<r) return true;
+    }
+  }
+  return x<r||y<r||x>cols-r||y>rows-r;
+}
+function update(dt){
+  if(!running||paused||won) return;
+  let ax=0, ay=0;
+  if(keys.left)ax-=1; if(keys.right)ax+=1; if(keys.up)ay-=1; if(keys.down)ay+=1;
+  if(ax||ay) path=[];
+  else if(path.length){
+    const [tx,ty]=path[0], gx=tx+0.5, gy=ty+0.5;
+    const dx=gx-player.x, dy=gy-player.y, d=Math.hypot(dx,dy);
+    if(d<0.08) path.shift(); else { ax=dx/d; ay=dy/d; }
+  }
+  const speed=(keys.sprint?7.2:4.6);
+  const len=Math.hypot(ax,ay)||1;
+  const vx=ax/len*speed*(ax||ay?1:0), vy=ay/len*speed*(ax||ay?1:0);
+  const nx=player.x+vx*dt, ny=player.y+vy*dt;
+  if(!collides(nx,player.y)) player.x=nx;
+  if(!collides(player.x,ny)) player.y=ny;
+  if(ax) player.face=ax>0?1:-1;
+  if(ax||ay){
+    trail.push({x:player.x,y:player.y,a:0.35});
+    if(trail.length>46) trail.shift();
+  }
+  for(const t of trail) t.a*=0.94;
+  const ck=Math.floor(player.x)+","+Math.floor(player.y);
+  if(ck!==lastCellKey){ lastCellKey=ck; steps++; reveal(); if(steps%2===0)sfx.step(); }
+  // shards
+  for(const s of shards){
+    if(!s.taken && Math.hypot(player.x-(s.x+0.5),player.y-(s.y+0.5))<0.45){
+      s.taken=true; sfx.shard(); burst(s.x+0.5,s.y+0.5,"#ffd97a",22);
+      toast("Shard gathered ✦ "+shards.filter(z=>z.taken).length+" of "+shards.length);
+    }
+  }
+  // exit
+  if(Math.floor(player.x)===exitCell.x&&Math.floor(player.y)===exitCell.y&&
+     Math.hypot(player.x-(exitCell.x+0.5),player.y-(exitCell.y+0.5))<0.42) win();
+  updateParticles(dt);
+  updateHud();
+}
+function burst(x,y,color,n){
+  for(let i=0;i<n;i++){ const a=Math.random()*6.28, sp=0.6+Math.random()*2.2;
+    particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,color}); }
+}
+function updateParticles(dt){
+  for(const p of particles){ p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=1.6*dt; p.life-=dt*1.4; }
+  particles=particles.filter(p=>p.life>0);
+}
+function win(){
+  won=true; elapsedBefore=elapsed(); sfx.win();
+  burst(exitCell.x+0.5,exitCell.y+0.5,"#ffd97a",70);
+  burst(player.x,player.y,"#7fb2ff",40);
+  const got=shards.filter(s=>s.taken).length;
+  const stars = got===shards.length?3:(got>=Math.ceil(shards.length/2)?2:1);
+  $("ovStars").textContent="★★★".slice(0,stars)+"☆☆☆".slice(0,3-stars);
+  $("ovText").textContent =
+    stars===3 ? "Flawless. Every shard recovered, the gate claimed in "+fmt(elapsedBefore)+"." :
+    stars===2 ? "You escaped with "+got+" of "+shards.length+" shards. The deep keeps the rest — for now." :
+                "You found the gate. The shards still glimmer in the dark behind you.";
+  $("ovTime").textContent=fmt(elapsedBefore);
+  $("ovSteps").textContent=steps;
+  $("ovShards").textContent=got+" / "+shards.length;
+  const key="auric-best-"+diffIdx, prev=+localStorage.getItem(key)||0;
+  if(!prev||elapsedBefore<prev) localStorage.setItem(key,String(Math.round(elapsedBefore)));
+  $("ovBest").textContent=fmt(Math.min(prev||1e18,elapsedBefore));
+  setTimeout(()=>$("overlay").classList.add("show"),650);
+}
+
+/* ---------- rendering ---------- */
+function resize(){
+  const stage=$("stage"), r=stage.getBoundingClientRect();
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  canvas.width=r.width*dpr; canvas.height=r.height*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  view.w=r.width; view.h=r.height;
+  view.cell=Math.min(r.width/cols, r.height/rows);
+  view.ox=(r.width-view.cell*cols)/2; view.oy=(r.height-view.cell*rows)/2;
+}
+window.addEventListener("resize",resize);
+
+function draw(now){
+  const {cell,ox,oy,w,h}=view, t=now/1000;
+  ctx.clearRect(0,0,w,h);
+  // floor
+  const fg=ctx.createRadialGradient(ox+player.x*cell,oy+player.y*cell,cell,ox+player.x*cell,oy+player.y*cell,cell*9);
+  fg.addColorStop(0,"#12245c"); fg.addColorStop(0.5,"#0a173e"); fg.addColorStop(1,"#050b20");
+  ctx.fillStyle=fg; ctx.fillRect(0,0,w,h);
+  // checker inlay
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    if((x+y)%2===0){ ctx.fillStyle="rgba(127,178,255,0.045)";
+      ctx.fillRect(ox+x*cell,oy+y*cell,cell,cell); }
+  }
+  // start marker
+  ctx.strokeStyle="rgba(127,178,255,.55)"; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(ox+(startCell.x+.5)*cell,oy+(startCell.y+.5)*cell,cell*0.3,0,6.29); ctx.stroke();
+  // path dots
+  ctx.fillStyle="rgba(255,217,122,.75)";
+  for(const [x,y] of path){ ctx.beginPath();
+    ctx.arc(ox+(x+.5)*cell,oy+(y+.5)*cell,Math.max(2,cell*0.07),0,6.29); ctx.fill(); }
+  // trail
+  for(const p of trail){ ctx.fillStyle="rgba(127,178,255,"+(p.a*0.5)+")";
+    ctx.beginPath(); ctx.arc(ox+p.x*cell,oy+p.y*cell,cell*0.16,0,6.29); ctx.fill(); }
+  // shards
+  for(const s of shards){ if(s.taken) continue;
+    const cx=ox+(s.x+.5)*cell, cy=oy+(s.y+.5)*cell+Math.sin(t*2.4+s.phase)*cell*0.06, r=cell*0.21;
+    const g=ctx.createRadialGradient(cx,cy,1,cx,cy,r*2.6);
+    g.addColorStop(0,"rgba(255,217,122,.85)"); g.addColorStop(1,"rgba(255,217,122,0)");
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,r*2.6,0,6.29); ctx.fill();
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(Math.sin(t*1.8+s.phase)*0.35);
+    const dg=ctx.createLinearGradient(0,-r,0,r);
+    dg.addColorStop(0,"#fff3cf"); dg.addColorStop(.55,"#e8b64c"); dg.addColorStop(1,"#9a6a1f");
+    ctx.fillStyle=dg; ctx.beginPath();
+    ctx.moveTo(0,-r); ctx.lineTo(r*0.62,0); ctx.lineTo(0,r); ctx.lineTo(-r*0.62,0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle="rgba(255,243,207,.9)"; ctx.lineWidth=1; ctx.stroke(); ctx.restore();
+  }
+  // exit portal
+  drawPortal(t);
+  // walls (gold-trimmed stone)
+  ctx.lineCap="round";
+  for(let pass=0;pass<3;pass++){
+    ctx.strokeStyle = pass===0?"rgba(0,0,0,.55)":pass===1?"#1b2f6e":"rgba(232,182,76,.85)";
+    ctx.lineWidth = pass===0?cell*0.30:pass===1?cell*0.22:Math.max(1.4,cell*0.045);
+    ctx.beginPath();
+    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+      const wl=walls[y][x], X=ox+x*cell, Y=oy+y*cell;
+      if(wl.n){ctx.moveTo(X,Y);ctx.lineTo(X+cell,Y);}
+      if(wl.w){ctx.moveTo(X,Y);ctx.lineTo(X,Y+cell);}
+      if(y===rows-1&&wl.s){ctx.moveTo(X,Y+cell);ctx.lineTo(X+cell,Y+cell);}
+      if(x===cols-1&&wl.e){ctx.moveTo(X+cell,Y);ctx.lineTo(X+cell,Y+cell);}
+    }
+    ctx.stroke();
+  }
+  // fog of war: darkness beyond lantern light, charted areas dimmer
+  drawFog(t);
+  // particles
+  for(const p of particles){ ctx.globalAlpha=Math.max(0,p.life);
+    ctx.fillStyle=p.color; ctx.beginPath();
+    ctx.arc(ox+p.x*cell,oy+p.y*cell,Math.max(1.5,cell*0.06),0,6.29); ctx.fill(); }
+  ctx.globalAlpha=1;
+  drawPlayer(t);
+  if(paused&&!won){
+    ctx.fillStyle="rgba(3,6,18,.55)"; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle="#ffd97a"; ctx.font="700 30px Georgia,serif"; ctx.textAlign="center";
+    ctx.fillText("P A U S E D", w/2, h/2);
+  }
+  drawMinimap(t);
+}
+function drawPortal(t){
+  const {cell,ox,oy}=view;
+  const cx=ox+(exitCell.x+.5)*cell, cy=oy+(exitCell.y+.5)*cell;
+  const pulse=1+Math.sin(t*3)*0.08, R=cell*0.40*pulse;
+  const g=ctx.createRadialGradient(cx,cy,1,cx,cy,R*2.4);
+  g.addColorStop(0,"rgba(255,240,200,.95)"); g.addColorStop(.35,"rgba(232,182,76,.55)");
+  g.addColorStop(1,"rgba(232,182,76,0)");
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,R*2.4,0,6.29); ctx.fill();
+  for(let i=0;i<3;i++){
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(t*(i%2?-.9:.7)+i*2.1);
+    ctx.strokeStyle=i===1?"#fff3cf":"#e8b64c"; ctx.lineWidth=Math.max(1.6,cell*0.05);
+    ctx.setLineDash([cell*0.34,cell*0.16]);
+    ctx.beginPath(); ctx.arc(0,0,R*(1-i*0.24),0,6.29); ctx.stroke(); ctx.restore();
+  }
+  ctx.setLineDash([]);
+  ctx.fillStyle="#fff8e1"; ctx.beginPath(); ctx.arc(cx,cy,R*0.30,0,6.29); ctx.fill();
+  // beacon when hinted / near
+  const near=Math.hypot(player.x-exitCell.x,player.y-exitCell.y)<6;
+  if(near||performance.now()<hintUntil){
+    const bg=ctx.createLinearGradient(cx,cy-cell*3.4,cx,cy);
+    bg.addColorStop(0,"rgba(255,217,122,0)"); bg.addColorStop(1,"rgba(255,217,122,.35)");
+    ctx.fillStyle=bg; ctx.fillRect(cx-cell*0.16,cy-cell*3.4,cell*0.32,cell*3.4);
+  }
+}
+function drawFog(t){
+  const {cell,ox,oy,w,h}=view;
+  const px=ox+player.x*cell, py=oy+player.y*cell;
+  const flick=1+Math.sin(t*7)*0.012+Math.sin(t*13.7)*0.01;
+  const R=cell*4.6*flick;
+  const g=ctx.createRadialGradient(px,py,R*0.35,px,py,R);
+  g.addColorStop(0,"rgba(2,4,14,0)");
+  g.addColorStop(0.62,"rgba(2,4,14,0.18)");
+  g.addColorStop(1,"rgba(2,4,14,0.88)");
+  ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+  // unexplored cells are darker still
+  ctx.fillStyle="rgba(2,4,14,0.45)";
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)
+    if(!explored[y][x]) ctx.fillRect(ox+x*cell,oy+y*cell,cell+0.5,cell+0.5);
+}
+function drawPlayer(t){
+  const {cell,ox,oy}=view;
+  const cx=ox+player.x*cell, cy=oy+player.y*cell, r=cell*0.30;
+  const bob=Math.sin(t*6)*cell*0.02;
+  // lantern glow
+  const g=ctx.createRadialGradient(cx,cy,1,cx,cy,r*4.2);
+  g.addColorStop(0,"rgba(255,217,122,.5)"); g.addColorStop(1,"rgba(255,217,122,0)");
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,r*4.2,0,6.29); ctx.fill();
+  // shadow
+  ctx.fillStyle="rgba(0,0,0,.45)"; ctx.beginPath();
+  ctx.ellipse(cx,cy+r*0.95,r*0.8,r*0.28,0,0,6.29); ctx.fill();
+  // cloak
+  const cg=ctx.createLinearGradient(cx,cy-r*1.2,cx,cy+r*1.1);
+  cg.addColorStop(0,"#3d6bd8"); cg.addColorStop(.6,"#1d3a86"); cg.addColorStop(1,"#0d1c46");
+  ctx.fillStyle=cg; ctx.beginPath();
+  ctx.moveTo(cx,cy-r*1.25+bob);
+  ctx.quadraticCurveTo(cx+r*0.95,cy-r*0.4+bob,cx+r*0.78,cy+r*1.0);
+  ctx.quadraticCurveTo(cx,cy+r*0.72,cx-r*0.78,cy+r*1.0);
+  ctx.quadraticCurveTo(cx-r*0.95,cy-r*0.4+bob,cx,cy-r*1.25+bob);
+  ctx.fill();
+  ctx.strokeStyle="rgba(255,217,122,.8)"; ctx.lineWidth=Math.max(1.2,cell*0.04); ctx.stroke();
+  // hood & face
+  ctx.fillStyle="#f2d7b6"; ctx.beginPath();
+  ctx.arc(cx,cy-r*0.62+bob,r*0.42,0,6.29); ctx.fill();
+  ctx.fillStyle="#12245c"; ctx.beginPath();
+  ctx.arc(cx,cy-r*0.78+bob,r*0.5,Math.PI*0.95,Math.PI*2.05); ctx.fill();
+  ctx.fillStyle="#1a2440";
+  ctx.beginPath(); ctx.arc(cx+player.face*r*0.16,cy-r*0.60+bob,r*0.07,0,6.29); ctx.fill();
+  // lantern in hand
+  const lx=cx+player.face*r*0.95, ly=cy+r*0.15+bob;
+  ctx.strokeStyle="#e8b64c"; ctx.lineWidth=Math.max(1.2,cell*0.04);
+  ctx.strokeRect(lx-r*0.22,ly-r*0.28,r*0.44,r*0.56);
+  const lg=ctx.createRadialGradient(lx,ly,1,lx,ly,r*0.9);
+  lg.addColorStop(0,"rgba(255,244,200,1)"); lg.addColorStop(1,"rgba(255,190,60,0)");
+  ctx.fillStyle=lg; ctx.beginPath(); ctx.arc(lx,ly,r*0.9,0,6.29); ctx.fill();
+}
+function drawMinimap(t){
+  const W=mini.width,H=mini.height;
+  mctx.clearRect(0,0,W,H);
+  mctx.fillStyle="#050b1e"; mctx.fillRect(0,0,W,H);
+  const cw=W/cols, ch=H/rows;
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    if(!explored[y][x]) continue;
+    mctx.fillStyle="#16265c"; mctx.fillRect(x*cw,y*ch,cw,ch);
+    mctx.strokeStyle="rgba(232,182,76,.75)"; mctx.lineWidth=1.6;
+    const wl=walls[y][x]; mctx.beginPath();
+    if(wl.n){mctx.moveTo(x*cw,y*ch);mctx.lineTo((x+1)*cw,y*ch);}
+    if(wl.s){mctx.moveTo(x*cw,(y+1)*ch);mctx.lineTo((x+1)*cw,(y+1)*ch);}
+    if(wl.w){mctx.moveTo(x*cw,y*ch);mctx.lineTo(x*cw,(y+1)*ch);}
+    if(wl.e){mctx.moveTo((x+1)*cw,y*ch);mctx.lineTo((x+1)*cw,(y+1)*ch);}
+    mctx.stroke();
+  }
+  for(const s of shards){ if(s.taken||!explored[s.y][s.x])continue;
+    mctx.fillStyle="#e8b64c"; mctx.beginPath();
+    mctx.arc((s.x+.5)*cw,(s.y+.5)*ch,3.4,0,6.29); mctx.fill(); }
+  // gate: always charted as the goal, pulses
+  const gx=(exitCell.x+.5)*cw, gy=(exitCell.y+.5)*ch;
+  mctx.fillStyle="rgba(255,217,122,"+(0.65+Math.sin(t*4)*0.35)+")";
+  mctx.beginPath(); mctx.arc(gx,gy,5.5,0,6.29); mctx.fill();
+  mctx.strokeStyle="#ffd97a"; mctx.lineWidth=1.6;
+  mctx.beginPath(); mctx.arc(gx,gy,9+Math.sin(t*4)*2,0,6.29); mctx.stroke();
+  // player
+  mctx.fillStyle="#7fb2ff"; mctx.beginPath();
+  mctx.arc(player.x*cw,player.y*ch,5,0,6.29); mctx.fill();
+  mctx.strokeStyle="#fff"; mctx.lineWidth=1.6; mctx.stroke();
+}
+
+/* ---------- input ---------- */
+const KEYMAP={arrowup:"up",w:"up",arrowdown:"down",s:"down",arrowleft:"left",a:"left",arrowright:"right",d:"right",shift:"sprint"};
+addEventListener("keydown",e=>{
+  const k=KEYMAP[e.key.toLowerCase()];
+  if(k){ keys[k]=true; e.preventDefault(); }
+  if(e.key.toLowerCase()==="r") resetRun(false);
+  if(e.key.toLowerCase()==="p") togglePause();
+});
+addEventListener("keyup",e=>{ const k=KEYMAP[e.key.toLowerCase()]; if(k)keys[k]=false; });
+canvas.addEventListener("pointerdown",e=>{
+  if(won||paused) return;
+  const r=canvas.getBoundingClientRect();
+  const gx=Math.floor((e.clientX-r.left-view.ox)/view.cell);
+  const gy=Math.floor((e.clientY-r.top-view.oy)/view.cell);
+  if(gx<0||gy<0||gx>=cols||gy>=rows) return;
+  path=bfsPath(Math.floor(player.x),Math.floor(player.y),gx,gy);
+  sfx.click();
+  if(path.length) burst(gx+0.5,gy+0.5,"#ffd97a",8);
+});
+function togglePause(){
+  if(won) return;
+  if(!paused){ elapsedBefore=elapsed(); paused=true; }
+  else { startAt=performance.now(); paused=false; }
+  $("btnPause").textContent=paused?"Resume":"Pause";
+}
+$("btnNew").onclick=()=>{sfx.click();resetRun(true);};
+$("btnRestart").onclick=()=>{sfx.click();resetRun(false);};
+$("btnPause").onclick=togglePause;
+$("ovAgain").onclick=()=>resetRun(true);
+$("btnHint").onclick=()=>{ hintUntil=performance.now()+3500; sfx.click();
+  toast("The gate glimmers to the "+(exitCell.x>=player.x?"east":"west")+"…"); };
+$("btnSound").onclick=e=>{ soundOn=!soundOn; e.target.textContent="Sound: "+(soundOn?"On":"Off"); if(soundOn)sfx.click(); };
+$("diffBtns").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-diff]"); if(!b)return;
+  diffIdx=+b.dataset.diff;
+  document.querySelectorAll("#diffBtns button[data-diff]").forEach(x=>x.classList.toggle("active",x===b));
+  resize(); resetRun(true);
+});
+
+/* ---------- demo states (for screenshots / preview links) ---------- */
+function applyDemo(){
+  const demo=params.get("demo"); if(!demo) return;
+  if(params.get("seed")){ seed=+params.get("seed"); resetRun(false); }
+  const sol=bfsPath(0,0,exitCell.x,exitCell.y);
+  const frac=demo==="win"?1:demo==="late"?0.72:0.42;
+  const upto=Math.max(1,Math.floor(sol.length*frac));
+  for(let i=0;i<upto;i++){
+    const [x,y]=sol[i];
+    player.x=x+0.5; player.y=y+0.5; reveal();
+    trail.push({x:player.x,y:player.y,a:0.3});
+  }
+  steps=upto+Math.floor(upto*0.35);
+  shards.forEach((s,i)=>{ if(i<Math.ceil(shards.length*frac)) s.taken=true; });
+  elapsedBefore=(demo==="win"?75400:demo==="late"?61200:38400);
+  startAt=performance.now();
+  if(demo==="win"){ player.x=exitCell.x+0.5; player.y=exitCell.y+0.5; reveal(); win();
+    $("overlay").classList.add("show"); }
+  updateHud(true);
+}
+
+/* ---------- boot & loop ---------- */
+if(params.get("diff")) diffIdx=Math.min(2,Math.max(0,+params.get("diff")));
+document.querySelectorAll("#diffBtns button[data-diff]")
+  .forEach(x=>x.classList.toggle("active",+x.dataset.diff===diffIdx));
+generate(); resize(); resetRun(false); applyDemo();
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  update(dt); draw(now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
